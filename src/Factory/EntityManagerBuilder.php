@@ -41,6 +41,7 @@ final readonly class EntityManagerBuilder
         $namingStrategy = $settings->string('naming_strategy');
 
         $configuration = new Configuration();
+        $this->registerDqlFunctions($configuration, $settings);
         $configuration->setMetadataDriverImpl($this->mappingDriver($settings->child('mapping'), $base));
         $configuration->setMetadataCache($cache);
         $configuration->setQueryCache($cache);
@@ -87,5 +88,27 @@ final readonly class EntityManagerBuilder
         }
 
         return Caches::pool('orm_' . $name, $this->config, $devMode);
+    }
+
+    private function registerDqlFunctions(Configuration $configuration, Settings $settings): void {
+        $dql = $settings->child('dql');
+
+        $groups = [
+            'string_functions' => 'addCustomStringFunction',
+            'numeric_functions' => 'addCustomNumericFunction',
+            'datetime_functions' => 'addCustomDatetimeFunction',
+        ];
+
+        foreach ($groups as $key => $method) {
+            $functions = $dql->child($key);
+
+            foreach ($functions->keys() as $name) {
+                $class = $functions->string($name);
+
+                if ($class !== null) {
+                    $configuration->{$method}($name, $class);
+                }
+            }
+        }
     }
 }
